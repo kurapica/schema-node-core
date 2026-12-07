@@ -51,7 +51,6 @@ import { Generics } from '../generic/generics';
 import { Append } from '../../property/core/append';
 import { TypeProvider } from '../../property/core/typeProvider';
 import { LeafOnly } from '../enum/property/leafOnly';
-import { AsSuggest, EntrySource, KindProvider } from '../../property';
 import { Unpack } from '../struct/property/unpack';
 
 import type { CallArg, FuncArg, FuncCall, FuncExp, FunctionSchema } from './type';
@@ -60,6 +59,10 @@ import type { LocaleString } from '../../struct/localeString/type';
 
 import { SCHEMA_KIND_NODE_FUNCTION, SCHEMA_KIND_NODE, NS_SYSTEM_SCHEMA_FUNC, NS_SYSTEM_SCHEMA_FUNC_CALL_ARG, NS_SYSTEM_SCHEMA_NODE_VALUE_TYPE, NS_SYSTEM_STRING, SCHEMA_KIND_ORDER_FUNC, PRIMARY_KEY_MAX_LEN, NS_SYSTEM_BOOL, NS_SYSTEM_OBJECT, NS_SYSTEM_LIST, NS_SYSTEM_SCHEMA_FUNC_TYPE, NODE_SELF, NS_SYSTEM_SCHEMA_REFLECT_IS_NODE_KIND, NS_SYSTEM_SCHEMA_REFLECT_FUNC_WITH_RETURN, SCHEMA_KIND_ORDER_FUNC_ARG, SCHEMA_KIND_NODE_FUNC_ARG, NS_SYSTEM_INTRINSIC, NS_SYSTEM_SCHEMA_REFLECT_TYPE, NS_SYSTEM_LOGIC, NS_SYSTEM_SCHEMA_REFLECT_FUNC, NS_SYSTEM_SCHEMA_NODE_TYPE, NS_SYSTEM_LOCALE_STRING, NS_SYSTEM_COLLECTION, ARRAY_ELEMENT, ARRAY_PREVIOUS, NS_SYSTEM_ENTRY_ACCESS, NS_SYSTEM_SCHEMA_FUNC_CALL, NODE_KIND_STRING, NODE_KIND_NAMESPACE, NODE_KIND_BOOL, NODE_KIND_DATE, NODE_KIND_ENUM, NODE_KIND_FUNCTION, NODE_KIND_INT } from '../../utility/constant';
 import { FuncCallArgNode } from './node/funcCallArgNode';
+import { KindProvider } from '../../property/core/kindProvider';
+import { EntrySource } from '../../property/core/entrySource';
+import { Description } from '../../property/common/description';
+import { AsSuggest } from '../../property/common/asSuggest';
 
 
 // #region ── FunctionSchema ─────────────────────────────────────────────────────
@@ -100,7 +103,7 @@ class FunctionSchemaMeta implements FunctionSchema {
 // #region ── FuncArg ────────────────────────────────────────────────────────────
 
 @Meta(SchemaKind, [SCHEMA_KIND_NODE_FUNC_ARG, SCHEMA_KIND_ORDER_FUNC_ARG])
-@Meta(Append, [Display, Default, Require])
+@Meta(Append, [Display, Description, Default, Require])
 @Meta(SchemaType, `${NS_SYSTEM_SCHEMA_FUNC}.argdefine`)
 @Meta(Attach, SCHEMA_KIND_NODE_FUNC_ARG)
 @Relation(Visible, 'assign', false, 'default')

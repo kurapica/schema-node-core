@@ -14,7 +14,7 @@ import type { LocaleString } from '../struct/localeString/type';
 
 import { NODE_KIND_FUNCTION, NS_SYSTEM_BOOL, NS_SYSTEM_INT, NS_SYSTEM_STRING, NS_SYSTEM_LOCALE_STRING, NS_SYSTEM_STR, NS_SYSTEM_LIST, NS_SYSTEM_ENTRY_ACCESS, NS_SYSTEM_ARRAY, NS_SYSTEM_SCHEMA_REFLECT_ARRAY } from '../utility/constant';
 import type { Entry, EntryAccess } from '../struct/entry/type';
-import { _LS, isNull } from '../utility';
+import { _LS, isEmpty, isNull } from '../utility';
 import { Generics } from '../schema/generic/generics';
 import { buildFuncCall } from '../schema/function/type';
 import { Assign } from '../relation/assign/meta';
@@ -22,6 +22,7 @@ import { EntrySource } from '../property/core/entrySource';
 import { Relation } from '../attribute/relation';
 import { setPropertyValue } from '../property/propertyOwner';
 import { Display } from '../property/common/display';
+import { Variadic } from '../schema';
 
 // ── Main class ─────────────────────────────────────────────────────────────
 
@@ -99,6 +100,16 @@ export class SystemStrState {
 @Meta(OfNodeKind, NODE_KIND_FUNCTION)
 @Meta(SchemaType, `${NS_SYSTEM_STR}.convert`)
 export class SystemStrConvert {
+
+  @Meta(Return, NS_SYSTEM_STRING)
+  static join(
+    @Meta(ArgName, 'sep') @Meta(SchemaType, NS_SYSTEM_STRING) sep: string = "",
+    @Meta(ArgName, 'strings') @Meta(SchemaType, `system.list<${NS_SYSTEM_STRING}>`) @Meta(Variadic, true) ...strings: string[]
+  ): string {
+    while(strings.length > 0 && isEmpty(strings[0])) strings.shift();
+    return strings.join(sep); 
+  }
+
   /** a..b */
   @Meta(Return, NS_SYSTEM_STRING)
   static concat(

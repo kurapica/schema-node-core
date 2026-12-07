@@ -23,6 +23,7 @@ import { UpLimitString } from '../string/property/upLimit';
 import { Append } from '../../property/core/append';
 import { Display } from '../../property/common/display';
 import { LeafOnly } from '../enum/property/leafOnly';
+import { Description } from '../../property/common/description';
 
 import type { CompatibleSchema, NodeSchema } from './type';
 
@@ -32,7 +33,7 @@ import { SCHEMA_KIND_NODE, NS_SYSTEM_SCHEMA_NODE, NS_SYSTEM_SCHEMA_NODE_TYPE, NS
 /** The meta definition of the node schema */
 @Meta(SchemaKind, [SCHEMA_KIND_NODE, SCHEMA_KIND_ORDER_NODE])
 @Meta(RuntimeNodeType, NodeType)
-@Meta(Append, [Display])
+@Meta(Append, [Display, Description])
 @Meta(SchemaType, `${NS_SYSTEM_SCHEMA_NODE}.schema`)
 @Meta(Attach, SCHEMA_KIND_NODE)
 class NodeSchemaMeta implements NodeSchema {
