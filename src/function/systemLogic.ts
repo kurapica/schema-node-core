@@ -34,20 +34,20 @@ export class SystemLogic {
   /** a && b */
   @Meta(Return, NS_SYSTEM_BOOL)
   static and(
-    @Meta(ArgName, 'a') @Meta(SchemaType, NS_SYSTEM_BOOL) @Meta(Default, false) a: boolean = false,
-    @Meta(ArgName, 'b') @Meta(SchemaType, NS_SYSTEM_BOOL) @Meta(Default, false) b: boolean = false,
+    @Meta(ArgName, 'a') @Meta(SchemaType, NS_SYSTEM_BOOL) a: boolean = false,
+    @Meta(ArgName, 'b') @Meta(SchemaType, NS_SYSTEM_BOOL) b: boolean = false,
   ): boolean { return a && b; }
 
   /** a || b */
   @Meta(Return, NS_SYSTEM_BOOL)
   static or(
-    @Meta(ArgName, 'a') @Meta(SchemaType, NS_SYSTEM_BOOL) @Meta(Default, false) a: boolean = false,
-    @Meta(ArgName, 'b') @Meta(SchemaType, NS_SYSTEM_BOOL) @Meta(Default, false) b: boolean = false,
+    @Meta(ArgName, 'a') @Meta(SchemaType, NS_SYSTEM_BOOL) a: boolean = false,
+    @Meta(ArgName, 'b') @Meta(SchemaType, NS_SYSTEM_BOOL) b: boolean = false,
   ): boolean { return a || b; }
 
   /** !a */
   @Meta(Return, NS_SYSTEM_BOOL)
-  static not(@Meta(ArgName, 'a') @Meta(SchemaType, NS_SYSTEM_BOOL) @Meta(Default, false) a: boolean = false): boolean { return !a; }
+  static not(@Meta(ArgName, 'a') @Meta(SchemaType, NS_SYSTEM_BOOL) a: boolean = false): boolean { return !a; }
 
   /** v in [min, max] */
   @Meta(Return, NS_SYSTEM_BOOL)
@@ -68,7 +68,7 @@ export class SystemLogic {
   @Meta(Return, 'T')
   @Meta(Generics, [{ name: 'T' }])
   static cond<T>(
-    @Meta(ArgName, 'cond') @Meta(SchemaType, NS_SYSTEM_BOOL) @Meta(Default, false) cond: boolean,
+    @Meta(ArgName, 'cond') @Meta(SchemaType, NS_SYSTEM_BOOL) cond: boolean,
     @Meta(ArgName, 'trueValue') @Meta(SchemaType, 'T') @Meta(Require, true) trueValue: T,
     @Meta(ArgName, 'falseValue') @Meta(SchemaType, 'T') @Meta(Require, true) falseValue: T,
   ): T { return cond ? trueValue : falseValue; }
