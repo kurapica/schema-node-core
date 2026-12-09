@@ -38,7 +38,6 @@ import { Indexes, type DataIndex } from '../array/property/indexes';
 import { Generics } from '../generic/generics';
 import { ArrayProperty } from '../array/array';
 import { SchemaUsage } from '../../property/core/schemaUsage';
-import { Unpack } from './property';
 import { Visible } from '../../property/common/visible';
 import { OverrideType } from '../../property/core/overrideType';
 import { Disable } from '../../property/common/disable';
@@ -48,6 +47,7 @@ import { Immutable } from '../../property/common/immutable';
 import { ReadOnly } from '../../property/common/readOnly';
 import { KindProvider } from '../../property/core/kindProvider';
 import { Init } from '../../property/common/init';
+import { Unpack } from './property/unpack';
 
 import type { GenericParameter } from  '../../schema/generic/type';
 import type { StructFieldSchema, StructSchema } from './type';
@@ -56,7 +56,11 @@ import type { ArraySchema } from '../array/type';
 import type { LocaleString } from '../../struct/localeString/type';
 
 import { SCHEMA_KIND_NODE_STRUCT, SCHEMA_KIND_NODE_STRUCT_FIELD, SCHEMA_KIND_NODE, NS_SYSTEM_SCHEMA_STRUCT, SCHEMA_KIND_ORDER_STRUCT, SCHEMA_KIND_ORDER_STRUCT_FIELD, NS_SYSTEM_IDENTIFIER, NS_SYSTEM_SCHEMA_NODE_VALUE_TYPE, NODE_KIND_ARRAY, NODE_SELF, NS_SYSTEM_SCHEMA_REFLECT_IS_NODE_KIND, NS_SYSTEM_SCHEMA_REFLECT_STRUCT, NS_SYSTEM_SCHEMA_REFLECT_TYPE, SCHEMA_KIND_NODE_STRUCT_USAGE, SCHEMA_KIND_NODE_STRUCT_DEFINE, TYPE_PROVIDER, NS_SYSTEM_SCHEMA_ARRAY, NS_SYSTEM_OBJECT, NS_SYSTEM_LOGIC, NODE_KIND_INT, NODE_KIND_DECIMAL, NODE_KIND_DATE, NS_SYSTEM_INTRINSIC, NODE_KIND_STRING, NODE_KIND_STRUCT, SCHEMA_KIND_NODE_STRUCT_FIELD_USAGE, NODE_KIND_PROPERTY } from '../../utility/constant';
-import { Alias, Property, PropertyValueType } from '../../property';
+import { Alias } from '../../property/core/alias';
+import { ForSchema } from '../../property/core/forSchema';
+import { PropertyValueType } from '../../property/core/propertyValueType';
+import { Property } from '../../property/property';
+
 
 /** The struct schema kind */
 @Meta(SchemaKind, [SCHEMA_KIND_NODE_STRUCT, SCHEMA_KIND_ORDER_STRUCT])
@@ -116,6 +120,7 @@ class StructFieldSchemaMeta implements StructFieldSchema {
 class StructFieldDefine {}
 
 @Meta(Alias, 'fieldDefine')
+@Meta(ForSchema, [SCHEMA_KIND_NODE_STRUCT_FIELD_USAGE])
 @Meta(OfNodeKind, NODE_KIND_PROPERTY)
 @Meta(SchemaType, `${NS_SYSTEM_SCHEMA_STRUCT}.fielddefineprop`)
 @Meta(PropertyValueType, `${NS_SYSTEM_SCHEMA_STRUCT}.fielddefine`)
@@ -125,6 +130,7 @@ class StructFieldDefine {}
 class FieldDefineProp extends Property<StructFieldDefine> {}
 
 @Meta(Alias, 'arrayDefine')
+@Meta(ForSchema, [SCHEMA_KIND_NODE_STRUCT_FIELD_USAGE])
 @Meta(OfNodeKind, NODE_KIND_PROPERTY)
 @Meta(SchemaType, `${NS_SYSTEM_SCHEMA_STRUCT}.arraydefineprop`)
 @Meta(PropertyValueType, `${NS_SYSTEM_SCHEMA_ARRAY}.usage`)
@@ -133,6 +139,7 @@ class FieldDefineProp extends Property<StructFieldDefine> {}
 class ArrayDefineProp extends Property<any> {}
 
 @Meta(Alias, 'valueDefine')
+@Meta(ForSchema, [SCHEMA_KIND_NODE_STRUCT_FIELD_USAGE])
 @Meta(OfNodeKind, NODE_KIND_PROPERTY)
 @Meta(SchemaType, `${NS_SYSTEM_SCHEMA_STRUCT}.valuedefineprop`)
 @Meta(PropertyValueType, NS_SYSTEM_OBJECT)
