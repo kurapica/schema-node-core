@@ -121,6 +121,7 @@ export const NS_SYSTEM_RANGE_MONTH = 'system.rangemonth';
 export const NS_SYSTEM_RANGE_YEAR = 'system.rangeyear';
 export const NS_SYSTEM_IDENTIFIER = 'system.identifier';
 export const NS_SYSTEM_CONTEXT = 'system.context';
+export const NS_SYSTEM_PROMPT = "system.prompt";
 
 // language / translate
 export const NS_SYSTEM_LANGUAGE = 'system.language';

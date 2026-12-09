@@ -248,4 +248,26 @@ export class SystemReflectArray {
       }
       return false;
   }
+
+  /** Checks if the array element type is assignable to the target type */
+  @Meta(Return, NS_SYSTEM_BOOL)
+  static async iselementsassignableto(
+    @Meta(ArgName, 'type')
+    @Meta(SchemaType, NS_SYSTEM_SCHEMA_NODE_TYPE)
+    type: string,
+
+    @Meta(ArgName, 'target')
+    @Meta(SchemaType, NS_SYSTEM_SCHEMA_NODE_TYPE)
+    @Meta(Variadic, true)
+    ...targets: string[]
+  ): Promise<boolean> {
+    const nodeType = type ? await getNodeType(type) : undefined;
+    if (!(nodeType instanceof ArrayType && nodeType.element)) return false;
+    for (const target of targets)
+    {
+      let targetNodeType = !target ? undefined : await getNodeType(target) as ValueType;
+      if (targetNodeType && nodeType.element?.isAssignableTo(targetNodeType)) return true;
+    }
+    return false;
+  }
 }

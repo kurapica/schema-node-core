@@ -55,7 +55,6 @@ const pendingComplexCall: Record<string, Map<any, any>> = {};
 /** Runtime type for function schemas. */
 export class FunctionType extends NodeType implements IValueTypeAccess, IRelationProvider {
   /** Return value type (resolved at load time). */
-  private _returnType?: IValueTypeAccess;
   get returnType(): IValueTypeAccess | undefined { return this._returnType; }
 
   /** Argument definitions. */
@@ -75,6 +74,7 @@ export class FunctionType extends NodeType implements IValueTypeAccess, IRelatio
   
   // ── Internals ───────────────────────────────────────────────────────
 
+  private _returnType?: IValueTypeAccess;
   private _funcSchema?: FunctionSchema;
   private _args?: FunArgsType;
   private _systemFn?: (...args: unknown[]) => unknown;

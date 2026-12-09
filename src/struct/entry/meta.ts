@@ -13,10 +13,11 @@ import { Disable } from "../../property/common/disable";
 import type { Entry, EntryAccess } from "./type";
 
 import { NS_SYSTEM_BOOL, NS_SYSTEM_ENTRY, NS_SYSTEM_ENTRY_ACCESS, NS_SYSTEM_ENTRYS, SCHEMA_KIND_NODE_ENTRY, SCHEMA_KIND_ORDER_ENTRY, NODE_KIND_STRUCT } from "../../utility/constant";
+import { Description } from "../../property/common/description";
 
 /** The runtime entry  */
 @Meta(SchemaKind, [SCHEMA_KIND_NODE_ENTRY, SCHEMA_KIND_ORDER_ENTRY])
-@Meta(Append, [Display, Disable])
+@Meta(Append, [Display, Disable, Description])
 @Meta(SchemaType, NS_SYSTEM_ENTRY)
 @Meta(Attach, SCHEMA_KIND_NODE_ENTRY)
 @Meta(Generics, [{ name: 'T' }])
