@@ -4,11 +4,11 @@ import { StringNode } from "../../string/node";
 import { StructNode } from "../../struct/node";
 import { StructType } from "../../struct/runtime";
 import { FunctionType } from "../runtime";
+import { ApplyMode } from "../../../enum/applyMode/type";
 
 import type { IPropertyProvider, IValueAccess } from "../../../interface";
 import type { FuncExp } from "../type";
 import type { FuncCallArgsNode } from "./funcCallArgsNode";
-import type { ApplyMode } from "../../../enum/applyMode/type";
 
 /** The expression node contains the expression definition, used to apply the relations from the function argument */
 export class FuncCallNode extends StructNode
@@ -23,6 +23,12 @@ export class FuncCallNode extends StructNode
 
   /** The arguments */
   readonly args: FuncCallArgsNode;
+
+  /** The bound function type */
+  private _funcType?: FunctionType;
+
+  /** The bound apply mode */
+  private _mode?: ApplyMode;
 
   constructor(type: StructType, value: FuncExp | undefined, parent?: IValueAccess, ...propProviders: IPropertyProvider[]) {
     super(type, value, parent, ...propProviders);
@@ -43,7 +49,19 @@ export class FuncCallNode extends StructNode
   private refreshExpArgs = async () => {
     const func = this.func.value as string;
     const funcType = func ? await getNodeType(func) as FunctionType : undefined;
-    this.args.refreshFuncCall(this.mode.value as ApplyMode, funcType);
+    const mode = this.mode.value as ApplyMode;
+
+    if ((this._funcType === funcType && this._mode === mode)) return;
+    console.log("refreshExpArgs", func, mode, funcType);
+
+    this._funcType = funcType;
+    this._mode = mode;
+    if (funcType?.isGeneric === true) return;
+
+    this.args?.bindingArguments(
+      funcType?.args ? Array.from(funcType.args) : [],
+      this._mode !== ApplyMode.Call,
+      funcType ? Array.from(funcType.getRelations()) : []);
   }
 
   //#endregion

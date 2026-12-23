@@ -39,6 +39,7 @@ export const SCHEMA_KIND_NODE_FUNCTION = "node.function";
 export const SCHEMA_KIND_NODE_PROPERTY = "node.property";
 export const SCHEMA_KIND_NODE_RELATION = "node.relation";
 export const SCHEMA_KIND_NODE_FUNC_ARG = "node.function.arg";
+export const SCHEMA_KIND_NODE_FUNC_ARG_USAGE = "node.function.arg.usage";
 export const SCHEMA_KIND_NODE_ENTRY = "node.entry";
 export const SCHEMA_KIND_NODE_GENERIC = 'node.generic';
 

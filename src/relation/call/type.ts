@@ -1,7 +1,9 @@
 import { debounce, deepClone, isEmpty } from "../../utility/toolset";
 import { FunctionType } from "../../schema/function/runtime";
+import { isArrayAccessNode } from "../../schema/array/type";
 import { getPropertyValue } from "../../property/propertyOwner";
 import { getNodeType } from "../../runtime/context";
+import { ApplyMode } from "../../enum/applyMode/type";
 
 import type { IRelationProcess } from "../../schema/relation/interface";
 import type { IErrorProvider, IValueAccess, IRelation } from "../../interface";
@@ -58,7 +60,14 @@ export class CallProcess implements IRelationProcess, IErrorProvider {
     if (!this._func) return undefined;
     try
     {
-      return await this._func.call(this._call!.args?.map(a => isEmpty(a.source) ? a.value : owner.getAccessValue(a.source!, target)?.getValue()) ?? [], this._call?.mode, owner);
+      const mode = this._call?.mode ?? ApplyMode.Call;
+      // keep the lazy array access for local collection modes so the path is resolved per element
+      const keepLazy = mode !== ApplyMode.Call && !this._func.isRemote;
+      return await this._func.call(this._call!.args?.map(a => {
+        if (isEmpty(a.source)) return a.value;
+        const node = owner.getAccessValue(a.source!, target);
+        return keepLazy && isArrayAccessNode(node) ? node : node?.getValue();
+      }) ?? [], this._call?.mode, owner);
     }
     catch (error)
     {

@@ -265,6 +265,24 @@ export class DataNode implements IValueAccess, IPropertyProvider {
   /** Gets the property value */
   getPropertyValue<T>(propCtor: PropertyCtor | string): T | undefined { return this.getProperty(propCtor)?.getValue() as T; }
 
+  /** Gets the property from the ancestor, the nearest one with a value wins */
+  getAncestorProperty<T extends IProperty>(propCtor: PropertyCtor | string): T | undefined {
+    let node: IValueAccess | undefined = this;
+    while (node) {
+      if (node instanceof DataNode) {
+        const prop = node.getProperty<T>(propCtor);
+        if (prop?.hasValue) return prop;
+      }
+      node = node.parent;
+    }
+    return undefined;
+  }
+
+  /** Gets the property value from the ancestor, the nearest one with a value wins */
+  getAncestorPropertyValue<T>(propCtor: PropertyCtor | string): T | undefined {
+    return this.getAncestorProperty<IProperty>(propCtor)?.getValue() as T | undefined;
+  }
+
   /** Gets the properties */
   *getProperties<T extends IProperty>(propCtor: PropertyCtor | string): Generator<T> {
     let props: IPropertyRecord[] | undefined = undefined;
