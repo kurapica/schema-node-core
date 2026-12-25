@@ -153,10 +153,7 @@ export class EnumType extends ValueType {
     if (!children?.length)
       entry.dropChildren();
     else
-      entry.saveAccessList([{
-        entry: { value, hasChildren: true },
-        children
-      }]);
+      entry.updateChildren(children);
 
     this._enumSchema!.values = this._root.fullEntry.children ?? [];
     setPropertyValue(this.schema, EnumProperty, this._enumSchema);

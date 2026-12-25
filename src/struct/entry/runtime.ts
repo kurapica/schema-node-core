@@ -1,6 +1,6 @@
 import { Disable } from "../../property/common/disable";
 import { combineProperties, getPropertyValue } from "../../property/propertyOwner";
-import { generateGuid, isEqual, isNull } from "../../utility/toolset";
+import { deepClone, generateGuid, isEqual, isNull } from "../../utility/toolset";
 
 import type { Entry, EntryAccess } from "./type";
 
@@ -26,7 +26,7 @@ export class EntryType<T> implements Entry<T> {
   private _parent?: EntryType<T>;
 
   /** The value map */
-  private _valueMaps?: Map<T, EntryType<T>>;
+  private _valueMaps?: Map<string, EntryType<T>>;
 
   /** The white list mask of the entry */
   private _whiteList?: T[];
@@ -57,8 +57,7 @@ export class EntryType<T> implements Entry<T> {
 
   /** Gets the child entry by value */
   getEntry(value: T | null | undefined): EntryType<T> | undefined {
-    value = (typeof(value) === 'string' ? value.toLowerCase() : value) as T; // case ignore
-    const entry = isNull(value) ? (this.isRoot ? this : undefined) : (this.isRoot && isEqual(value, this.value) ? this : this._valueMaps?.get(value!));
+    const entry = isNull(value) ? (this.isRoot ? this : undefined) : (this.isRoot && isEqual(value, this.value) ? this : this._valueMaps?.get(`${value!}`.toLowerCase()));
     return entry && this.isDescendant(entry) ? entry : undefined;
   }
 
@@ -127,6 +126,25 @@ export class EntryType<T> implements Entry<T> {
     root.updateLoadState();
   }
 
+  /** Update the children without delete their children */
+  updateChildren(children: Entry<T>[]): void{
+    this.unregister(true);
+    children = deepClone(children);
+    children.forEach(c => c.children = undefined);
+    const oldChildren = this._children;
+    this._children = this.genChildren(this, children, true);
+    console.log(this._children)
+    this._children?.forEach(c => {
+      const old = oldChildren?.find(o => o.value == c.value);
+      if (old) {
+        c._children = old._children;
+        c.hasChildren = old.hasChildren;
+      }
+    })
+    this.register();
+    if (this._children?.length) this.hasChildren = true;
+  }
+
   /** Use white list */
   useWhiteList(whiteList: T[]): void { this._whiteList = whiteList; }
 
@@ -180,18 +198,17 @@ export class EntryType<T> implements Entry<T> {
   }
 
   /** remove this from value map */
-  private unregister(): void  {
-    const v = (typeof (this.value) === 'string' ? this.value.toLowerCase() : this.value) as T;
-    this._valueMaps?.delete(v);
+  private unregister(noclean = false): void  {
     this._children?.forEach(c => c.unregister());
+    this._valueMaps?.delete(`${this.value}`.toLowerCase());
+    if (noclean) return;
     delete this._valueMaps;
     delete this._parent;
   }
 
   /** register this to the value map */
   private register(): void {
-    const v = (typeof (this.value) === 'string' ? this.value.toLowerCase() : this.value) as T;
-    this._valueMaps?.set(v, this);
+    this._valueMaps?.set(`${this.value}`.toLowerCase(), this);
     this._children?.forEach(c => {
       c._valueMaps = this._valueMaps;
       c._parent = this;
@@ -208,7 +225,9 @@ export class EntryType<T> implements Entry<T> {
       entry._entry = c;
       entry._parent = root;
       entry._valueMaps = this._valueMaps;
-      entry._children = root?._children?.find(e => isEqual(c.value, e.value))?._children ?? (c.children?.length ? this.genChildren(entry, c.children!, true) : undefined);
+      entry._children = root?._children?.find(e => isEqual(c.value, e.value))?._children;
+      if (!entry._children?.length)
+        entry._children = c.children?.length ? this.genChildren(entry, c.children!, true) : undefined;
       if(!inner) entry.register();
       return entry;
     })
