@@ -52,7 +52,6 @@ export class FuncCallNode extends StructNode
     const mode = this.mode.value as ApplyMode;
 
     if ((this._funcType === funcType && this._mode === mode)) return;
-    console.log("refreshExpArgs", func, mode, funcType);
 
     this._funcType = funcType;
     this._mode = mode;
