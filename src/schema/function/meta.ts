@@ -27,10 +27,9 @@ import { getMetaPropertiesForSchema, saveNodeSchema } from '../../runtime/schema
 import { combinePaths } from '../../utility/toolset';
 import { ApplyMode } from '../../enum/applyMode/type';
 import { Base } from '../../property/core/base';
-import { FunctionNode } from './node/funcNode';
+import { VariadicEnable } from '../struct/property/variadicEnable';
 import { FuncArgsNode } from './node/funcArgsNode';
 import { FuncCallNode } from './node/funcCallNode';
-import { FuncArgNode } from './node/funcArgNode';
 import { buildFuncCall } from './type';
 import { Relations } from '../relation/property';
 import { FunctionType } from './runtime';
@@ -57,12 +56,16 @@ import type { CallArg, FuncArg, FuncCall, FuncExp, FunctionSchema } from './type
 import type { NodeSchema } from '../node/type';
 import type { LocaleString } from '../../struct/localeString/type';
 
-import { SCHEMA_KIND_NODE_FUNCTION, SCHEMA_KIND_NODE, NS_SYSTEM_SCHEMA_FUNC, NS_SYSTEM_SCHEMA_FUNC_CALL_ARG, NS_SYSTEM_SCHEMA_NODE_VALUE_TYPE, NS_SYSTEM_STRING, SCHEMA_KIND_ORDER_FUNC, PRIMARY_KEY_MAX_LEN, NS_SYSTEM_BOOL, NS_SYSTEM_OBJECT, NS_SYSTEM_LIST, NS_SYSTEM_SCHEMA_FUNC_TYPE, NODE_SELF, NS_SYSTEM_SCHEMA_REFLECT_IS_NODE_KIND, NS_SYSTEM_SCHEMA_REFLECT_FUNC_WITH_RETURN, SCHEMA_KIND_ORDER_FUNC_ARG, SCHEMA_KIND_NODE_FUNC_ARG, NS_SYSTEM_INTRINSIC, NS_SYSTEM_SCHEMA_REFLECT_TYPE, NS_SYSTEM_LOGIC, NS_SYSTEM_SCHEMA_REFLECT_FUNC, NS_SYSTEM_SCHEMA_NODE_TYPE, NS_SYSTEM_LOCALE_STRING, NS_SYSTEM_COLLECTION, ARRAY_ELEMENT, ARRAY_PREVIOUS, NS_SYSTEM_ENTRY_ACCESS, NS_SYSTEM_SCHEMA_FUNC_CALL, NODE_KIND_STRING, NODE_KIND_NAMESPACE, NODE_KIND_BOOL, NODE_KIND_DATE, NODE_KIND_ENUM, NODE_KIND_FUNCTION, NODE_KIND_INT } from '../../utility/constant';
+import { SCHEMA_KIND_NODE_FUNCTION, SCHEMA_KIND_NODE, NS_SYSTEM_SCHEMA_FUNC, NS_SYSTEM_SCHEMA_FUNC_CALL_ARG, NS_SYSTEM_SCHEMA_NODE_VALUE_TYPE, NS_SYSTEM_STRING, SCHEMA_KIND_ORDER_FUNC, PRIMARY_KEY_MAX_LEN, NS_SYSTEM_BOOL, NS_SYSTEM_OBJECT, NS_SYSTEM_LIST, NS_SYSTEM_SCHEMA_FUNC_TYPE, NODE_SELF, NS_SYSTEM_SCHEMA_REFLECT_IS_NODE_KIND, NS_SYSTEM_SCHEMA_REFLECT_FUNC_WITH_RETURN, SCHEMA_KIND_ORDER_FUNC_ARG, SCHEMA_KIND_NODE_FUNC_ARG, NS_SYSTEM_INTRINSIC, NS_SYSTEM_SCHEMA_REFLECT_TYPE, NS_SYSTEM_LOGIC, NS_SYSTEM_SCHEMA_REFLECT_FUNC, NS_SYSTEM_SCHEMA_NODE_TYPE, NS_SYSTEM_LOCALE_STRING, NS_SYSTEM_COLLECTION, ARRAY_ELEMENT, ARRAY_PREVIOUS, NS_SYSTEM_ENTRY_ACCESS, NS_SYSTEM_SCHEMA_FUNC_CALL, NODE_KIND_STRING, NODE_KIND_NAMESPACE, NODE_KIND_BOOL, NODE_KIND_DATE, NODE_KIND_ENUM, NODE_KIND_FUNCTION, NODE_KIND_INT, NODE_KIND_PROPERTY, SCHEMA_KIND_NODE_FUNC_ARG_USAGE, NS_SYSTEM_SCHEMA_STRUCT } from '../../utility/constant';
 import { FuncCallArgNode } from './node/funcCallArgNode';
 import { KindProvider } from '../../property/core/kindProvider';
 import { EntrySource } from '../../property/core/entrySource';
 import { Description } from '../../property/common/description';
 import { AsSuggest } from '../../property/common/asSuggest';
+import { Alias } from '../../property/core/alias';
+import { ForSchema } from '../../property/core/forSchema';
+import { PropertyValueType } from '../../property/core/propertyValueType';
+import { Property } from '../../property/property';
 
 
 // #region ── FunctionSchema ─────────────────────────────────────────────────────
@@ -79,7 +82,6 @@ class FunctionKind {}
 @Meta(Attach, SCHEMA_KIND_NODE_FUNCTION)
 @Meta(EntrySourceProvider, buildFuncCall(`${NS_SYSTEM_SCHEMA_REFLECT_FUNC}.getaccessentries`, '@args', `@exps.${ARRAY_PREVIOUS}`, false, NODE_SELF))
 @Meta(AccessValueTypeProvider, buildFuncCall(`${NS_SYSTEM_SCHEMA_REFLECT_FUNC}.getaccessvaluetype`, '@args', `@exps.${ARRAY_PREVIOUS}`, NODE_SELF))
-@Meta(DataNodeType, FunctionNode)
 @Meta(KindProvider, SCHEMA_KIND_NODE_FUNC_ARG)
 @Relation(Visible, Assign, false, 'relations') // kept it for system only now
 @Relation(EntrySource, Assign, buildFuncCall(`${NS_SYSTEM_SCHEMA_REFLECT_FUNC}.getreturnfields`, '@return','@args', `@exps.${ARRAY_PREVIOUS}`), `exps.${ARRAY_ELEMENT}.name`)
@@ -90,7 +92,7 @@ class FunctionSchemaMeta implements FunctionSchema {
   return: string = '';
 
   @Meta(SchemaType, `${NS_SYSTEM_SCHEMA_FUNC}.args`)
-  @Meta(DataNodeType, FuncArgsNode)
+  @Meta(VariadicEnable, true)
   args: FuncArg[] = [];
 
   @Meta(SchemaType, `${NS_SYSTEM_SCHEMA_FUNC}.exps`)
@@ -107,12 +109,14 @@ class FunctionSchemaMeta implements FunctionSchema {
 @Meta(SchemaType, `${NS_SYSTEM_SCHEMA_FUNC}.argdefine`)
 @Meta(Attach, SCHEMA_KIND_NODE_FUNC_ARG)
 @Relation(Visible, 'assign', false, 'default')
-class FuncArgKind {}
+class FuncArgDefine {}
 
 /** Meta registration class for function argument */
-@Meta(DataNodeType, FuncArgNode)
+@Meta(SchemaKind, [SCHEMA_KIND_NODE_FUNC_ARG_USAGE, SCHEMA_KIND_ORDER_FUNC_ARG])
+@Meta(DataNodeType, FuncArgsNode)
 @Meta(TypeProvider, 'type')
 @Meta(SchemaType, `${NS_SYSTEM_SCHEMA_FUNC}.arg`)
+@Meta(Attach, SCHEMA_KIND_NODE_FUNC_ARG_USAGE)
 class FuncArgMeta implements FuncArg {
   /** The argument name */
   @Meta(PrimaryIndex, 0)
@@ -125,25 +129,15 @@ class FuncArgMeta implements FuncArg {
   @Meta(SchemaType, NS_SYSTEM_SCHEMA_NODE_VALUE_TYPE)
   @Meta(Require, true)
   type: string = '';
-
-  /** The argument field define */
-  @Meta(SchemaType, `${NS_SYSTEM_SCHEMA_FUNC}.argdefine`)
-  @Meta(Unpack, true)
-  argDefine?: {};
-
-  /** The argument array define */
-  /*@Meta(SchemaType, `${NS_SYSTEM_SCHEMA_ARRAY}.usage`)
-  @Meta(Unpack, true)
-  @Relation(Visible, 'call', buildFuncCall(NS_SYSTEM_SCHEMA_REFLECT_IS_NODE_KIND, "@type", false, NODE_KIND_ARRAY))
-  arrayDefine?: {};*/
-
-  /** The argument value define */
-  /*@Meta(SchemaType, NS_SYSTEM_OBJECT)
-  @Meta(Unpack, true)
-  @Relation(Visible, 'call', buildFuncCall(`${NS_SYSTEM_LOGIC}.notempty`, "@type"))
-  @Relation(OverrideType, 'call', buildFuncCall(`${NS_SYSTEM_SCHEMA_REFLECT_TYPE}.getusagetype`, "@type", true))
-  valueDefine?: {};*/
 }
+
+@Meta(Alias, 'argdefine')
+@Meta(ForSchema, [SCHEMA_KIND_NODE_FUNC_ARG_USAGE])
+@Meta(OfNodeKind, NODE_KIND_PROPERTY)
+@Meta(SchemaType, `${NS_SYSTEM_SCHEMA_STRUCT}.argdefineprop`)
+@Meta(PropertyValueType, `${NS_SYSTEM_SCHEMA_FUNC}.argdefine`)
+@Meta(Unpack, true)
+class ArgDefineProp extends Property<FuncArgDefine> {}
 
 // #endregion
 
@@ -226,6 +220,7 @@ class CallArgMeta implements CallArg {
   /** The argument type */
   @Meta(SchemaType, NS_SYSTEM_SCHEMA_NODE_VALUE_TYPE)
   @Meta(ReadOnly, true)
+  @Meta(InVisible, false)
   type?: string;
 
   /** The source value */

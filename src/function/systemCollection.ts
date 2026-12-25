@@ -12,7 +12,7 @@ import { ArgName } from '../schema/function/property/argName';
 import { Variadic } from '../schema/function/property/variadic';
 import { Generics } from '../schema/generic/generics';
 import { Require } from '../property/common/require';
-import { compare, isNull } from '../utility/toolset';
+import { compare, isEmpty, isNull } from '../utility/toolset';
 import { Relation } from '../attribute/relation';
 import { EntrySource } from '../property/core/entrySource';
 import { Assign } from '../relation/assign/meta';
@@ -81,6 +81,47 @@ export class SystemCollection {
     @Meta(Require, true)
     value: T,
   ): boolean { return !array.includes(value); }
+
+  /** Add item to the array */
+  @Meta(Return, `${NS_SYSTEM_LIST}<T>`)
+  @Meta(Generics, [{ name: 'T' }])
+  static add<T>(
+    @Meta(ArgName, 'array')
+    @Meta(SchemaType, `${NS_SYSTEM_LIST}<T>`)
+    @Meta(Require, true)
+    array: T[],
+
+    @Meta(ArgName, 'value')
+    @Meta(SchemaType, 'T')
+    value: T,
+
+    @Meta(ArgName, 'index')
+    @Meta(SchemaType, NS_SYSTEM_INT)
+    index: number
+  ): T[] {
+    if (isEmpty(value)) return array;
+    if (isEmpty(index)) index = array.length;
+    if (index <= 0) return [value, ...array];
+    if (index >= array.length) return [...array, value];
+    return [...array.slice(0, index - 1), value, ...array.slice(index)];
+  }
+
+  /** Add the items at the end of the array */
+  @Meta(Return, `${NS_SYSTEM_LIST}<T>`)
+  @Meta(Generics, [{ name: 'T' }])
+  static addrange<T>(
+    @Meta(ArgName, 'array')
+    @Meta(SchemaType, `${NS_SYSTEM_LIST}<T>`)
+    @Meta(Require, true)
+    array: T[],
+
+    @Meta(ArgName, 'other')
+    @Meta(SchemaType, `${NS_SYSTEM_LIST}<T>`)
+    other: T[]
+  ): T[] {
+    if (!other?.length) return [...array]
+    return [...array, ...other]
+  }
 
   /** Gets the field value from the object */
   @Meta(Return, 'T')
@@ -183,149 +224,4 @@ export class SystemCollection {
     @Meta(Require, true)
     count: number,
   ): T[] { return count >= array.length ? [...array] : array.slice(0, count); }
-
-  @Meta(Return, NS_SYSTEM_BOOL)
-  @Meta(Generics, [{ name: 'T' }])
-  @Relation(EntrySource, Assign, buildFuncCall(`${NS_SYSTEM_SCHEMA_REFLECT_ARRAY}.getelementaccessentries`, '@obj.sourceType', NODE_SELF), 'field.value')
-  @Relation(AccessValueTypeProvider, Assign, buildFuncCall(`${NS_SYSTEM_SCHEMA_REFLECT_ARRAY}.getelementaccessvaluetype`, '@obj.sourceType', NODE_SELF), 'field.value')
-  @Relation(AccessEntryConsumer, Assign, buildFuncCall(`${NS_SYSTEM_SCHEMA_REFLECT_TYPE}.isassignableto`, NODE_SELF, false, '@value.type'), 'field.value')
-  static fieldeq<T>(
-    @Meta(ArgName, 'obj') 
-    @Meta(SchemaType, NS_SYSTEM_OBJECT) 
-    @Meta(Require, true)
-    obj: Record<string, unknown>,
-
-    @Meta(ArgName, 'field') 
-    @Meta(SchemaType, NS_SYSTEM_STRING) 
-    @Meta(Require, true)
-    field: string,
-
-    @Meta(ArgName, 'value') 
-    @Meta(SchemaType, 'T') 
-    value: T,
-  ): boolean {
-    const fieldNode = obj[field];
-    return isNull(fieldNode) ? false : compare(fieldNode, value) === 0;
-  }
-  
-  /** a != b */
-  @Meta(Return, NS_SYSTEM_BOOL)
-  @Meta(Generics, [{ name: 'T' }])
-  @Relation(EntrySource, Assign, buildFuncCall(`${NS_SYSTEM_SCHEMA_REFLECT_ARRAY}.getelementaccessentries`, '@obj.sourceType', NODE_SELF), 'field.value')
-  @Relation(AccessValueTypeProvider, Assign, buildFuncCall(`${NS_SYSTEM_SCHEMA_REFLECT_ARRAY}.getelementaccessvaluetype`, '@obj.sourceType', NODE_SELF), 'field.value')
-  @Relation(AccessEntryConsumer, Assign, buildFuncCall(`${NS_SYSTEM_SCHEMA_REFLECT_TYPE}.isassignableto`, NODE_SELF, false, '@value.type'), 'field.value')
-  static fieldneq<T>(
-    @Meta(ArgName, 'obj') 
-    @Meta(SchemaType, NS_SYSTEM_OBJECT) 
-    @Meta(Require, true)
-    obj: Record<string, unknown>,
-
-    @Meta(ArgName, 'field') 
-    @Meta(SchemaType, NS_SYSTEM_STRING) 
-    @Meta(Require, true)
-    field: string,
-
-    @Meta(ArgName, 'value') 
-    @Meta(SchemaType, 'T') 
-    value: T,
-  ): boolean {
-    const fieldNode = obj[field];
-    return isNull(fieldNode) ? false : compare(fieldNode, value) !== 0; }
-
-  /** a >= b */
-  @Meta(Return, NS_SYSTEM_BOOL)
-  @Meta(Generics, [{ name: 'T' }])
-  @Relation(EntrySource, Assign, buildFuncCall(`${NS_SYSTEM_SCHEMA_REFLECT_ARRAY}.getelementaccessentries`, '@obj.sourceType', NODE_SELF), 'field.value')
-  @Relation(AccessValueTypeProvider, Assign, buildFuncCall(`${NS_SYSTEM_SCHEMA_REFLECT_ARRAY}.getelementaccessvaluetype`, '@obj.sourceType', NODE_SELF), 'field.value')
-  @Relation(AccessEntryConsumer, Assign, buildFuncCall(`${NS_SYSTEM_SCHEMA_REFLECT_TYPE}.isassignableto`, NODE_SELF, false, '@value.type'), 'field.value')
-  static fieldge<T>(
-    @Meta(ArgName, 'obj') 
-    @Meta(SchemaType, NS_SYSTEM_OBJECT) 
-    @Meta(Require, true)
-    obj: Record<string, unknown>,
-
-    @Meta(ArgName, 'field') 
-    @Meta(SchemaType, NS_SYSTEM_STRING) 
-    @Meta(Require, true)
-    field: string,
-
-    @Meta(ArgName, 'value') 
-    @Meta(SchemaType, 'T') 
-    value: T,
-  ): boolean {
-    const fieldNode = obj[field];
-    return isNull(fieldNode) ? false : compare(fieldNode, value) >= 0; }
-
-  /** a > b */
-  @Meta(Return, NS_SYSTEM_BOOL)
-  @Meta(Generics, [{ name: 'T' }])
-  @Relation(EntrySource, Assign, buildFuncCall(`${NS_SYSTEM_SCHEMA_REFLECT_ARRAY}.getelementaccessentries`, '@obj.sourceType', NODE_SELF), 'field.value')
-  @Relation(AccessValueTypeProvider, Assign, buildFuncCall(`${NS_SYSTEM_SCHEMA_REFLECT_ARRAY}.getelementaccessvaluetype`, '@obj.sourceType', NODE_SELF), 'field.value')
-  @Relation(AccessEntryConsumer, Assign, buildFuncCall(`${NS_SYSTEM_SCHEMA_REFLECT_TYPE}.isassignableto`, NODE_SELF, false, '@value.type'), 'field.value')
-  static fieldgt<T>(
-    @Meta(ArgName, 'obj') 
-    @Meta(SchemaType, NS_SYSTEM_OBJECT) 
-    @Meta(Require, true)
-    obj: Record<string, unknown>,
-
-    @Meta(ArgName, 'field') 
-    @Meta(SchemaType, NS_SYSTEM_STRING) 
-    @Meta(Require, true)
-    field: string,
-
-    @Meta(ArgName, 'value') 
-    @Meta(SchemaType, 'T') 
-    value: T,
-  ): boolean {
-    const fieldNode = obj[field];
-    return isNull(fieldNode) ? false : compare(fieldNode, value) > 0; }
-
-  /** a <= b */
-  @Meta(Return, NS_SYSTEM_BOOL)
-  @Meta(Generics, [{ name: 'T' }])
-  @Relation(EntrySource, Assign, buildFuncCall(`${NS_SYSTEM_SCHEMA_REFLECT_ARRAY}.getelementaccessentries`, '@obj.sourceType', NODE_SELF), 'field.value')
-  @Relation(AccessValueTypeProvider, Assign, buildFuncCall(`${NS_SYSTEM_SCHEMA_REFLECT_ARRAY}.getelementaccessvaluetype`, '@obj.sourceType', NODE_SELF), 'field.value')
-  @Relation(AccessEntryConsumer, Assign, buildFuncCall(`${NS_SYSTEM_SCHEMA_REFLECT_TYPE}.isassignableto`, NODE_SELF, false, '@value.type'), 'field.value')
-  static fieldle<T>(
-    @Meta(ArgName, 'obj') 
-    @Meta(SchemaType, NS_SYSTEM_OBJECT) 
-    @Meta(Require, true)
-    obj: Record<string, unknown>,
-
-    @Meta(ArgName, 'field') 
-    @Meta(SchemaType, NS_SYSTEM_STRING) 
-    @Meta(Require, true)
-    field: string,
-
-    @Meta(ArgName, 'value') 
-    @Meta(SchemaType, 'T') 
-    value: T,
-  ): boolean {
-    const fieldNode = obj[field];
-    return isNull(fieldNode) ? false : compare(fieldNode, value) <= 0; }
-
-  /** a < b */
-  @Meta(Return, NS_SYSTEM_BOOL)
-  @Meta(Generics, [{ name: 'T' }])
-  @Relation(EntrySource, Assign, buildFuncCall(`${NS_SYSTEM_SCHEMA_REFLECT_ARRAY}.getelementaccessentries`, '@obj.sourceType', NODE_SELF), 'field.value')
-  @Relation(AccessValueTypeProvider, Assign, buildFuncCall(`${NS_SYSTEM_SCHEMA_REFLECT_ARRAY}.getelementaccessvaluetype`, '@obj.sourceType', NODE_SELF), 'field.value')
-  @Relation(AccessEntryConsumer, Assign, buildFuncCall(`${NS_SYSTEM_SCHEMA_REFLECT_TYPE}.isassignableto`, NODE_SELF, false, '@value.type'), 'field.value')
-  static fieldlt<T>(
-    @Meta(ArgName, 'obj') 
-    @Meta(SchemaType, NS_SYSTEM_OBJECT) 
-    @Meta(Require, true)
-    obj: Record<string, unknown>,
-
-    @Meta(ArgName, 'field') 
-    @Meta(SchemaType, NS_SYSTEM_STRING) 
-    @Meta(Require, true)
-    field: string,
-
-    @Meta(ArgName, 'value') 
-    @Meta(SchemaType, 'T') 
-    value: T,
-  ): boolean {
-    const fieldNode = obj[field];
-    return isNull(fieldNode) ? false : compare(fieldNode, value) < 0;
-  }
 }

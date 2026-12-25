@@ -7,3 +7,4 @@ export * from './serverOnly';
 export * from './variadic';
 export * from './paramsList';
 export * from './sourceTrack';
+export * from './collectionAccess';

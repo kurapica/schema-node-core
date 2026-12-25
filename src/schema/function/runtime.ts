@@ -14,6 +14,7 @@ import { getPropertiesBySchemaKind, getProperty, getPropertyValue, setPropertyVa
 import { getSchemaProvider } from '../../schema/provider';
 import { deepClone, isEmpty, isNull, splitString, useQueueQuery } from '../../utility/toolset';
 import { NodeType } from '../node/runtime';
+import { isArrayAccessNode, type IArrayAccessNode } from '../array/type';
 import { getNodeType } from '../../runtime/context';
 import { isTypeRefProperty } from '../../property/typeRefProperty';
 import { Name } from '../../property/core/name';
@@ -225,7 +226,7 @@ export class FunctionType extends NodeType implements IValueTypeAccess, IRelatio
         res = await this._callRemote(this.name, args, applyMode, this.getPropertyValue(SourceTrack) ? source : undefined);
 
       else if (applyMode === ApplyMode.Call)
-        res = await this._callLocale(args);
+        res = await this._callLocale(this._bindVariadic(args));
 
       // Collection mode
       else 
@@ -233,7 +234,9 @@ export class FunctionType extends NodeType implements IValueTypeAccess, IRelatio
         // indicate the colletion
         let arrIdx = -1;
         for (let i = 0; i < this.args.length; i++) {
-          if (this.args.at(i)?.type?.kind !== NODE_KIND_ARRAY && Array.isArray(args[i])) {
+          const arg = args[i];
+          if (this.args.at(i)?.type?.kind !== NODE_KIND_ARRAY &&
+              (Array.isArray(arg) || isArrayAccessNode(arg))) {
             arrIdx = i;
             break;
           }
@@ -242,14 +245,37 @@ export class FunctionType extends NodeType implements IValueTypeAccess, IRelatio
         if (arrIdx >= 0)
         {
           args = [...args]; // avoid mutate original args
-          const col = args[arrIdx] as unknown[];
+          const source = args[arrIdx];
+          const accessNode: IArrayAccessNode | undefined = isArrayAccessNode(source) ? source : undefined;
+          const col = accessNode ? undefined : source as unknown[];
+
+          // The projected values, resolved element by element without evaluating ahead
+          function* values(): Generator<unknown> {
+            if (accessNode) {
+              for (const value of accessNode) yield value.getValue();
+            } else {
+              yield* col as unknown[];
+            }
+          }
+
+          // The original elements paired with their projected value
+          function* items(): Generator<[unknown, unknown]> {
+            if (accessNode) {
+              for (const item of accessNode.arrayNode) {
+                yield [item, item.getAccessValue(accessNode.arrayAccess)?.getValue()];
+              }
+            } else {
+              for (const item of col as unknown[]) yield [item, item];
+            }
+          }
+
           switch (applyMode)
           {
             /** Map mode */
             case ApplyMode.Map:
             {
               const result:unknown[] = [];
-              for (let item of col){
+              for (const item of values()){
                 args[arrIdx] = item;
                 const r = await this._callLocale(args);
                 if (!isNull(r)) result.push(r);
@@ -261,8 +287,8 @@ export class FunctionType extends NodeType implements IValueTypeAccess, IRelatio
             case ApplyMode.Filter:
             {
               const result:unknown[] = [];
-              for (let item of col){
-                args[arrIdx] = item;
+              for (const [item, value] of items()){
+                args[arrIdx] = value;
                 if (await this._callLocale(args)) 
                   result.push(item);
               }
@@ -272,13 +298,14 @@ export class FunctionType extends NodeType implements IValueTypeAccess, IRelatio
             /** Reduce mode */
             case ApplyMode.Reduce:
             {
+              const seq = Array.from(values());
               const resIdx = arrIdx == 0 ? 1 : 0;
               let startIdx = 0;
-              while (isNull(args[resIdx]) && startIdx < col.length)
-                args[resIdx] = col[startIdx++];
+              while (isNull(args[resIdx]) && startIdx < seq.length)
+                args[resIdx] = seq[startIdx++];
 
-              for (let i = startIdx; i < col.length; i++) {
-                args[arrIdx] = col[i];
+              for (let i = startIdx; i < seq.length; i++) {
+                args[arrIdx] = seq[i];
                 const r = await this._callLocale(args);
                 if (!isNull(r)) args[resIdx] = r;
               }
@@ -288,8 +315,8 @@ export class FunctionType extends NodeType implements IValueTypeAccess, IRelatio
             /** First mode */
             case ApplyMode.First: 
             {
-              for (let item of col){
-                args[arrIdx] = item;
+              for (const [item, value] of items()){
+                args[arrIdx] = value;
                 if (await this._callLocale(args)) {
                   res = item;
                   break;
@@ -300,12 +327,23 @@ export class FunctionType extends NodeType implements IValueTypeAccess, IRelatio
             /** Last mode */
             case ApplyMode.Last: 
             {
-              for (let i = col.length - 1; i >= 0; i--){
-                const item = col[i];
-                args[arrIdx] = item;
-                if (await this._callLocale(args)) {
-                  res = item;
-                  break;
+              if (accessNode) {
+                for (let i = accessNode.arrayNode.length - 1; i >= 0; i--) {
+                  const item = accessNode.arrayNode.at(i)!;
+                  args[arrIdx] = item.getAccessValue(accessNode.arrayAccess)?.getValue();
+                  if (await this._callLocale(args)) {
+                    res = item;
+                    break;
+                  }
+                }
+              } else {
+                for (let i = col!.length - 1; i >= 0; i--){
+                  const item = col![i];
+                  args[arrIdx] = item;
+                  if (await this._callLocale(args)) {
+                    res = item;
+                    break;
+                  }
                 }
               }
               break;
@@ -314,7 +352,7 @@ export class FunctionType extends NodeType implements IValueTypeAccess, IRelatio
             case ApplyMode.Count:
             {
               let count = 0;
-              for (let item of col){
+              for (const item of values()){
                 args[arrIdx] = item;
                 if (await this._callLocale(args)) count++;
               }
@@ -325,7 +363,7 @@ export class FunctionType extends NodeType implements IValueTypeAccess, IRelatio
             case ApplyMode.All:
             {
               res = true;
-              for (let item of col){
+              for (const item of values()){
                 args[arrIdx] = item;
                 if (!await this._callLocale(args)) {
                   res = false;
@@ -338,7 +376,7 @@ export class FunctionType extends NodeType implements IValueTypeAccess, IRelatio
             case ApplyMode.Any:
             {
               res = false;
-              for (let item of col){
+              for (const item of values()){
                 args[arrIdx] = item;
                 if (await this._callLocale(args)) {
                   res = true;
@@ -367,6 +405,40 @@ export class FunctionType extends NodeType implements IValueTypeAccess, IRelatio
     let res = func(...args);
     if (res instanceof Promise) res = await res;
     return res;
+  }
+
+  /**
+   * The last declared argument may be variadic, its trailing arguments are merged into one.
+   * The declared type of a variadic argument is the container array, so its element type decides
+   * whether an actual array argument is unpacked into multiple trailing arguments: an element
+   * type that is itself a collection requires every item to be an array, a scalar element type
+   * unpacks the array item by item. A compiled function accepts the variadic arguments as one
+   * array while a system function takes the trailing arguments one by one.
+   */
+  private _bindVariadic(args: unknown[]): unknown[] {
+    const idx = this.args.length - 1;
+    if (idx < 0 || this.args.at(idx)?.variadic !== true) return args;
+
+    // the element type of the container, the declared type itself when it's not a container
+    const declared = this.args.at(idx)?.type;
+    const eleType = declared;
+    const eleIsCollection = eleType?.kind === NODE_KIND_ARRAY;
+
+    const merged: unknown[] = [];
+    for (let i = idx; i < args.length; i++) {
+      const value = args[i];
+      if (isNull(value)) continue;
+      // a collection element type only matches a real array argument, never a single value
+      if (Array.isArray(value) && (!eleIsCollection || value.every(item => isNull(item) || Array.isArray(item)))) {
+        for (const item of value)
+          if (!isNull(item)) merged.push(item);
+        continue;
+      }
+      merged.push(value);
+    }
+
+    const head = args.slice(0, idx);
+    return this.isSystem ? [...head, ...merged] : [...head, merged];
   }
 
   // ── Remote Call with Queue + Cache ──────────────────────────────────
@@ -753,6 +825,10 @@ export class FunArgsType implements INodeReference, Iterable<FuncArgType> {
     return this._args.find(predicate);
   }
 
+  findIndex(predicate: (value: FuncArgType, index: number) => boolean): number {
+    return this._args.findIndex(predicate);
+  }
+
   // ── Reference Types ─────────────────────────────────────────────────
 
   /** Get all reference types. */
@@ -791,6 +867,7 @@ export class FuncArgType implements INodeReference, IPropertyProvider {
 
   async load(generics?: GenericParameter[], genericParams?: INodeType[], threadId?: string) {
     this._valueType = await getNodeType(this._funcArg.type, generics, genericParams, undefined, threadId) as unknown as IValueTypeAccess;
+
     if (this._valueType) {
         this._props.push(...getPropertiesBySchemaKind(this._funcArg, getSchemaKindByNodeKind(this._valueType.kind)));
         if (this._valueType.kind === NODE_KIND_ARRAY)

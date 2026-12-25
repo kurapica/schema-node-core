@@ -1,42 +1,42 @@
 import { ArrayType } from "../../array/runtime";
 import { DataNode } from "../../value/node";
 import { FunctionType } from "../runtime";
-import { ApplyMode } from "../../../enum/applyMode/type";
 import { Observable, type Observer } from "../../../utility/observable";
-import { SystemReflectType } from "../../../function";
+import { SystemReflectType } from "../../../function/reflect/type";
 import { FuncCallVarNode } from "./funcCallVarNode";
 import { _LS, splitString } from "../../../utility";
-import { buildFuncCall, type CallArg } from "../type";
+import { buildFuncCall, type CallArg, type FuncCall } from "../type";
 import { Display } from "../../../property/common/display";
 import { ReadOnly } from "../../../property/common/readOnly";
 import { AccessEntryConsumer } from "../../string/property/accessEntryConsumer";
 
-import type { IPropertyProvider, IValueAccess, IValueTypeAccess, ValueAccessFactory } from "../../../interface";
+import type { IPropertyProvider, IRelation, IValueAccess, ValueAccessFactory } from "../../../interface";
 import type { LocaleString } from "../../../struct/localeString/type";
 import type { StructNode } from "../../struct/node";
 import type { StructType } from "../../struct/runtime";
+import type { FuncArgType } from "../runtime";
 
-import { NS_SYSTEM_SCHEMA_REFLECT_TYPE, FUNC_RETURN, NODE_SELF, ARRAY_ELEMENT, NS_SYSTEM_SCHEMA_FUNC, NS_SYSTEM_SCHEMA_NODE, NS_SYSTEM_SCHEMA_REFLECT_FUNC, ARRAY_PREVIOUS } from "../../../utility/constant";
-import type { StringNode } from "../../string";
-import { EntrySourceProvider } from "../../../property/core/entrySourceProvider";
+import { NS_SYSTEM_SCHEMA_REFLECT_TYPE, NODE_SELF, ARRAY_ELEMENT } from "../../../utility/constant";
 import { EntrySource } from "../../../property/core/entrySource";
+import { EntrySourceProvider } from "../../../property/core/entrySourceProvider";
+import { getNodeType } from "../../../runtime";
+import { CollectionAccess } from "../property/collectionAccess";
 
 /** The function expression arguments data node */
 export class FuncCallArgsNode extends DataNode implements Iterable<StructNode> {
   private _args: StructNode[] = [];
   private _varArg: FuncCallVarNode | undefined;
 
-  private _funcType: FunctionType | undefined;
-  private _return: StringNode | undefined;
-  private _mode: ApplyMode | undefined;
   private _initData: CallArg[] | undefined;
   private _argType: StructType
   private _argCountOb?: Observable<[IValueAccess, number]>;
   private _preColIdx: number = -1;
+  private _funcArgs: FuncArgType[] = [];
+  private _enableCollection = false;
+  private _relations: IRelation[] = [];
 
   constructor(type: ArrayType, value: unknown, parent?: IValueAccess, ...propProviders: IPropertyProvider[]) {
     super(type, undefined, parent, ...propProviders);
-    this._return = (this.parent!.getAccessValue('funcReturn') as StringNode)!;
     this._argType = type.element as StructType;
     this._initData = value as CallArg[] ?? []; // waiting parent
   }
@@ -57,10 +57,10 @@ export class FuncCallArgsNode extends DataNode implements Iterable<StructNode> {
   // #region ── Method ────────────────────────────────────────────────────────
 
   /** Function X ApplyMode => Arguments. */
-  refreshFuncCall(mode: ApplyMode, funcType: FunctionType | undefined) {
-    if (mode == this._mode && funcType == this._funcType) return;
-    this._funcType = funcType;
-    this._mode = mode;
+  bindingArguments(args: FuncArgType[], enableCollectionSelect = false, relations?: IRelation[]) {
+    this._funcArgs = args;
+    this._enableCollection = enableCollectionSelect;
+    this._relations = relations ?? [];
     this.rebuildArgs();
   }
 
@@ -141,7 +141,6 @@ export class FuncCallArgsNode extends DataNode implements Iterable<StructNode> {
 
     if (!path?.length) return undefined;
     path = path.toLowerCase();
-    if (path === FUNC_RETURN) return this._return ?? this.parent?.getAccessValue('funcReturn');
 
     const paths = splitString(path, '.', 2);
     if (paths[0] == ARRAY_ELEMENT) {
@@ -152,10 +151,12 @@ export class FuncCallArgsNode extends DataNode implements Iterable<StructNode> {
     }
 
     const arg = this.at(paths[0]);
-    if (!arg) return undefined;
-    if (arg instanceof FuncCallVarNode) 
-      return paths.length == 1 ? arg : undefined; // only support direct access for variadic argument
-    return arg.getAccessValue(paths[1]);
+    if (arg) {
+      if (arg instanceof FuncCallVarNode) 
+        return paths.length == 1 ? arg : undefined; // only support direct access for variadic argument
+      return paths.length == 1 ? arg : arg.getAccessValue(paths[1]);
+    }
+    return this.parent?.getAccessValue(path); // use parent access for default like FUNC_RETURN, maybe changed later
   }
 
   // #endregion
@@ -201,7 +202,7 @@ export class FuncCallArgsNode extends DataNode implements Iterable<StructNode> {
   }
 
   /** Rebuild the arguments */
-  private rebuildArgs() {
+  private async rebuildArgs() {
     const data: CallArg[] = this._initData ?? this.submitValue as CallArg[];
     let readonly = false;
     let node: DataNode = this;
@@ -217,17 +218,31 @@ export class FuncCallArgsNode extends DataNode implements Iterable<StructNode> {
 
     this._preColIdx = -1;
 
-    if (!this._funcType || this._funcType.isGeneric) return;
+    // waiting for the function binding, the initial data is kept as is
+    if (!this._funcArgs.length) return;
     delete this._initData;
 
     super.setValue(data);
 
     // refresh the arguments
+    // entry source provider
     let defineNode: IValueAccess | undefined = this;
-    while (defineNode && defineNode.type?.name !== `${NS_SYSTEM_SCHEMA_FUNC}.schema`) defineNode = defineNode.parent;
-    for (let i = 0; i < (this._funcType.args?.length ?? 0); i++)
+    while (defineNode && !defineNode.getPropertyValue(EntrySourceProvider)) defineNode = defineNode.parent;
+
+    // replace entry source
+    let replaceEntrySource: FuncCall | undefined = undefined;
+    if (defineNode){
+      const entrySource = defineNode.getPropertyValue(EntrySourceProvider) as FuncCall;
+      const func = entrySource.func;
+      const funcType = func ? await getNodeType(func) as FunctionType : undefined;
+      const collectAccess = funcType?.args?.findIndex(a => a.getPropertyValue(CollectionAccess) == true) ?? -1;
+      if (collectAccess >= 0)
+        replaceEntrySource = { mode: entrySource.mode, func: entrySource.func, args: entrySource.args.map((a, i) => i == collectAccess ? { type: a.type, value: true } : a) };
+    }
+
+    for (let i = 0; i < this._funcArgs.length; i++)
     {
-      const arg = this._funcType.args.at(i)!;
+      const arg = this._funcArgs[i];
       if (arg.variadic)
       {
         const adata = data.slice(i);
@@ -242,10 +257,9 @@ export class FuncCallArgsNode extends DataNode implements Iterable<StructNode> {
           node.recordSubscription(node.subscribe(this.writeBackRawValue));
         }
         this._varArg = node;
-        if (this._mode !== ApplyMode.Call) {
-          node.setCollectionSelectable(true);
+        node.setCollectionSelectable(this._enableCollection, this._enableCollection);
+        if (this._enableCollection)
           node.recordSubscription(node.subscribe(() => this.refreshArgTypes()));
-        }
         break; // variadic arguments are the last
       }
       else
@@ -258,8 +272,8 @@ export class FuncCallArgsNode extends DataNode implements Iterable<StructNode> {
           node.setPropertyValue(ReadOnly, true);
         else { 
           node.recordSubscription(node.subscribe(this.writeBackRawValue));
-          if (this._mode !== ApplyMode.Call) {
-            if (defineNode) node.getAccessValue('source')!.setPropertyValue(EntrySource, buildFuncCall(`${NS_SYSTEM_SCHEMA_REFLECT_FUNC}.getaccessentries`, '@args', `@exps.${ARRAY_PREVIOUS}`, true, NODE_SELF), defineNode);
+          if (this._enableCollection) {
+            if (defineNode) node.getAccessValue('source')!.setPropertyValue(EntrySource, replaceEntrySource, defineNode);
             node.getAccessValue('source')!.setPropertyValue(AccessEntryConsumer, buildFuncCall(`${NS_SYSTEM_SCHEMA_REFLECT_TYPE}.isassignableto`, NODE_SELF, true, `@${ARRAY_ELEMENT}.type`), node.parent);
             node.recordSubscription(node.subscribe(() => this.refreshArgTypes()));
           }
@@ -276,16 +290,29 @@ export class FuncCallArgsNode extends DataNode implements Iterable<StructNode> {
 
   private applyFuncRelations(arg: DataNode){
     const n = arg.name?.toLowerCase() ?? '';
-    if (!n || !this._funcType) return;
-    const r = Array.from(this._funcType.getRelations().filter(r => r.target.toLowerCase() == n || r.target.toLowerCase().startsWith(`${n}.`)));
+    if (!n || !this._relations.length) return;
+    const r = this._relations.filter(r => r.target.toLowerCase() == n || r.target.toLowerCase().startsWith(`${n}.`));
     if (r.length) arg.attachRelations([{ owner: this, relations: r }]);
   }
 
   /** Refresh the argument types */
   private async refreshArgTypes() {
     let colIdx = -1;
+
+    // entry source provider
     let defineNode: IValueAccess | undefined = this;
-    while (defineNode && defineNode.type?.name !== `${NS_SYSTEM_SCHEMA_FUNC}.schema`) defineNode = defineNode.parent;
+    while (defineNode && !defineNode.getPropertyValue(EntrySourceProvider)) defineNode = defineNode.parent;
+
+    // replace entry source
+    let replaceEntrySource: FuncCall | undefined = undefined;
+    if (defineNode){
+      const entrySource = defineNode.getPropertyValue(EntrySourceProvider) as FuncCall;
+      const func = entrySource.func;
+      const funcType = func ? await getNodeType(func) as FunctionType : undefined;
+      const collectAccess = funcType?.args?.findIndex(a => a.getPropertyValue(CollectionAccess) == true) ?? -1;
+      if (collectAccess >= 0)
+        replaceEntrySource = { mode: entrySource.mode, func: entrySource.func, args: entrySource.args.map((a, i) => i == collectAccess ? { type: a.type, value: true } : a) };
+    }
 
     for (let i = 0; i < this._args.length; i++) {
       const e = this._args[i];
@@ -318,14 +345,14 @@ export class FuncCallArgsNode extends DataNode implements Iterable<StructNode> {
       for (let i = 0; i < this._args.length; i++)
       {
         const node = this._args[i];
-        if (defineNode) node.getAccessValue('source')!.setPropertyValue(EntrySource, colIdx < 0 || colIdx == i ? buildFuncCall(`${NS_SYSTEM_SCHEMA_REFLECT_FUNC}.getaccessentries`, '@args', `@exps.${ARRAY_PREVIOUS}`, true, NODE_SELF) : undefined, defineNode);
+        if (defineNode) node.getAccessValue('source')!.setPropertyValue(EntrySource, colIdx < 0 || colIdx == i ? replaceEntrySource : undefined, defineNode);
         node.getAccessValue('source')!.setPropertyValue(AccessEntryConsumer, colIdx < 0 || colIdx == i ? buildFuncCall(`${NS_SYSTEM_SCHEMA_REFLECT_TYPE}.isassignableto`, NODE_SELF, true, `@${ARRAY_ELEMENT}.type`) : undefined, node.parent);
       }
       this._preColIdx = colIdx;
       if (colIdx >= 0 && colIdx < this._args.length)
-        this._varArg?.setCollectionSelectable(false);
+        this._varArg?.setCollectionSelectable(this._enableCollection, false);
       else if (colIdx < 0)
-        this._varArg?.setCollectionSelectable(true);
+        this._varArg?.setCollectionSelectable(this._enableCollection, true);
     }
   }
 

@@ -12,7 +12,7 @@ import { isConstraintProperty } from '../../interface';
 import { DataNode } from './node';
 import { getSchemaKindByNodeKind, getSchemaKindRegister, getSchemaType } from '../../runtime/schemaRuntime';
 import { getMetaProperty } from '../../attribute/meta';
-import { ArrayDataNodeType, DataNodeType } from '../../property/core/dataNodeType';
+import { ArrayDataNodeType, DataNodeType, getDeclaredDataNodeType, isArrayNodeType } from '../../property/core/dataNodeType';
 
 import type { IConstraintProperty, IValueTypeAccess, ValueAccessFactory, IValueAccess, IPropertyProvider, IArrayValueTypeAccess } from '../../interface';
 import type { Entry } from '../../struct/entry/type';
@@ -55,17 +55,24 @@ export abstract class ValueType extends NodeType implements IValueTypeAccess {
 
     // schema node type
     const schemaType = getSchemaType(this.name);
-    const dataNodeType = schemaType ? getMetaProperty(schemaType, DataNodeType)?.getValue<ValueAccessFactory>() : undefined;
-    if (dataNodeType) return new dataNodeType(this, value, parent, ...propProviders);
+    const declared = schemaType ? getMetaProperty(schemaType, DataNodeType)?.getValue<ValueAccessFactory>() : undefined;
+
+    // an array node type owns elements and can't build a single value node, the shape must match the value type
+    if (declared && (!isArrayNodeType(declared) || this.kind === NODE_KIND_ARRAY))
+      return new declared(this, value, parent, ...propProviders);
     
     // array node type
     if (this.kind === NODE_KIND_ARRAY)
     {
       const element = (this as unknown as IArrayValueTypeAccess)?.element;
       if (element) {
-        const eleKind = getSchemaKindRegister(getSchemaKindByNodeKind(element.kind))!;
-        const arrayNodeType = getMetaProperty(eleKind, ArrayDataNodeType)?.getValue<ValueAccessFactory>();
+        // the element prototype may declare the array form, so declaring it once covers every array field of it
+        const arrayNodeType = getDeclaredDataNodeType(getSchemaType(element.name), true);
         if (arrayNodeType) return new arrayNodeType(this, value, parent, ...propProviders);
+
+        const eleKind = getSchemaKindRegister(getSchemaKindByNodeKind(element.kind))!;
+        const kindArrayNodeType = getMetaProperty(eleKind, ArrayDataNodeType)?.getValue<ValueAccessFactory>();
+        if (kindArrayNodeType) return new kindArrayNodeType(this, value, parent, ...propProviders);
       }
     }
 

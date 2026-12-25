@@ -23,5 +23,6 @@ export * from './static';
 export * from './systemDefined';
 export * from './typeProvider';
 export * from './kindProvider';
+export * from './used';
 export * from './propertyValueTypeResolver';
 export * from './accessPath';

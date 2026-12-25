@@ -9,6 +9,8 @@ import { isNull, splitString, trimValue } from "../../utility/toolset";
 import { DataNode } from "../value/node";
 import { ArrayType } from "./runtime";
 
+import type { IArrayAccessNode } from "./type";
+
 import type { IPropertyProvider, IRelationInfo, IValueAccess, ValueAccessFactory } from "../../interface";
 import type { Observer } from "../../utility/observable";
 
@@ -17,6 +19,9 @@ import { getSchemaKindByNodeKind } from "../../runtime/schemaRuntime";
 
 /** The array node contains the array data values */
 export class ArrayNodeTemplate<T extends DataNode> extends DataNode implements Iterable<T> {
+  /** Marks the node type as an array form, so the declared node type shape can be told apart */
+  static readonly isArrayNodeType = true;
+
   // #region ── ctor & dtor ───────────────────────────────────────────────────
 
   protected _elements: T[] = [];
@@ -244,26 +249,29 @@ export class ArrayNodeTemplate<T extends DataNode> extends DataNode implements I
     const access = super.getAccessValue(path, node);
     if (access) return access;
 
-    const paths = splitString(path?.toLowerCase(), '.', 2);
+    const paths = splitString(path, '.', 2);
+    if (!paths.length) return undefined;
 
     let eleIndex = -1;
     let branch: IValueAccess | undefined = node;
-
-    while (branch){
+    while (branch) {
       eleIndex = this._elements.indexOf(branch as T);
       if (eleIndex !== -1) break;
-      branch = branch?.parent;
+      branch = branch.parent;
     }
-    if (eleIndex === -1) return undefined;
 
-    let result: IValueAccess | undefined = undefined;
-    if (paths[0] === ARRAY_PREVIOUS) {
-      return paths.length == 1 ? new SliceArrayNode(this, 0, eleIndex, this._elements[eleIndex]) : undefined;  // for previous
-    } else if (paths[0] === ARRAY_ELEMENT) {
-      result = this._elements[eleIndex];
-      return paths.length > 1 ? result?.getAccessValue(paths[1], node) : result;
-    }
-    return undefined;
+    // previous array
+    if (paths[0].toLowerCase() === ARRAY_PREVIOUS)
+      return eleIndex >= 0
+        ? new SliceArrayNode(this, 0, eleIndex, this._elements[eleIndex])
+        : node ? undefined : this;
+    // lazy access, resolve the path against each element when it is consumed
+    if (paths[0].toLowerCase() !== ARRAY_ELEMENT)
+      return new ArrayAccessNode(this, path);
+
+    // deep access
+    const arrayEle = eleIndex >= 0 ? this._elements[eleIndex] : undefined;
+    return paths.length > 1 ? arrayEle?.getAccessValue(paths[1], node) : arrayEle;
   }
 
   // #endregion
@@ -489,3 +497,50 @@ export class SliceArrayNode extends DataNode {
 
 /** The array node contains the array data values */
 export class ArrayNode extends ArrayNodeTemplate<DataNode> {}
+
+/**
+ * The lazy array access, projects every element by an access path.
+ * The path is only resolved when the node is iterated, so no element is
+ * evaluated until the caller consumes it.
+ */
+export class ArrayAccessNode extends DataNode implements IArrayAccessNode {
+  /** The original array node */
+  readonly arrayNode: ArrayNode;
+
+  /** The access path relative to every element */
+  readonly arrayAccess: string;
+
+  constructor(arrayNode: ArrayNode, access: string) {
+    super(arrayNode.type, undefined);
+    this.arrayNode = arrayNode;
+    this.arrayAccess = access;
+  }
+
+  /** The element count */
+  get length(): number { return this.arrayNode.length; }
+
+  *[Symbol.iterator](): Iterator<IValueAccess> {
+    for (const item of this.arrayNode) {
+      const access = item.getAccessValue(this.arrayAccess);
+      if (access && !access.isEmpty) yield access;
+    }
+  }
+
+  override get isEmpty(): boolean { return this.arrayNode.isEmpty; }
+
+  override get changed(): boolean { return false; }
+
+  override get rawValue(): unknown { return this.arrayNode.rawValue; }
+
+  override get original(): unknown { return this.arrayNode.original; }
+
+  override getValue(): unknown { return this.arrayNode.getValue(); }
+
+  override setValue(_value: unknown): void {}
+
+  override confirm(): void {}
+
+  override reset(): void {}
+
+  override dispose(): void {}
+}

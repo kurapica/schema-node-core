@@ -24,6 +24,7 @@ import type { FuncArg, FuncExp } from '../../schema/function/type';
 
 import { NODE_KIND_FUNCTION, NS_SYSTEM_SCHEMA_REFLECT_FUNC, NS_SYSTEM_BOOL, NS_SYSTEM_SCHEMA_FUNC_TYPE, NS_SYSTEM_SCHEMA_NODE_VALUE_TYPE, NS_SYSTEM_SCHEMA_NODE_TYPE, NS_SYSTEM_ENTRYS, NS_SYSTEM_LIST, NS_SYSTEM_SCHEMA_FUNC, NS_SYSTEM_ENTRY_ACCESS, NS_SYSTEM_STRING, NODE_KIND_STRUCT, NS_SYSTEM_OBJECT, NODE_KIND_ARRAY } from '../../utility/constant';
 import { StructType } from '../../schema/struct/runtime';
+import { CollectionAccess } from '../../schema/function/property/collectionAccess';
 
 
 @Meta(OfNodeKind, NODE_KIND_FUNCTION)
@@ -101,6 +102,7 @@ export class SystemReflectFunction {
 
     @Meta(ArgName, 'isCollection')
     @Meta(SchemaType, NS_SYSTEM_BOOL)
+    @Meta(CollectionAccess, true)
     isCollection?: boolean,
 
     @Meta(ArgName, 'path')
@@ -125,8 +127,15 @@ export class SystemReflectFunction {
     for (let a of args ?? [])
     {
       if (!a.name || !a.type) continue;
-      const ftype = await getNodeType(a.type) as ValueType;
+      let ftype = await getNodeType(a.type) as ValueType;
       if (!ftype) continue;
+
+      /** If the argument is variadic, then the type is the array type */
+      if (getPropertyValue(a, Variadic) && !(ftype instanceof ArrayType)){
+        ftype = ftype.arrayType ?? await getNodeType(`${NS_SYSTEM_LIST}<${a.type}>`) as ValueType;
+        if (!ftype) continue;
+      }
+
       const entry: Entry<string> = { value: a.name, hasChildren: (isCollection || ftype.kind !== NODE_KIND_ARRAY) && ftype.hasAccessEntries };
       setPropertyValue(entry, Display, getPropertyValue(a, Display) ?? _LS(a.name));
       first.push(entry);

@@ -22,6 +22,7 @@ export class FuncCallVarNode extends DataNode implements Iterable<StructNode> {
   private _argType: StructType
   private _argCountOb?: Observable<[IValueAccess, number]>;
   private _colSelectable: boolean = false;
+  private _enableCollection: boolean = false;
 
   constructor(type: IValueTypeAccess, value: unknown, parent?: IValueAccess, ...propProviders: IPropertyProvider[]) {
     super(type, undefined, parent, ...propProviders);
@@ -84,11 +85,20 @@ export class FuncCallVarNode extends DataNode implements Iterable<StructNode> {
     return result;
   }
 
-  async setCollectionSelectable(selectable: boolean) {
+  setCollectionSelectable(enableCollectionSelect: boolean, selectable: boolean) {
+    this._enableCollection = enableCollectionSelect;
     this._colSelectable = selectable;
-    const node = this._args[0];
-    if (!node) return;
-    node.getAccessValue('source')?.setPropertyValue(AccessEntryConsumer, selectable ? buildFuncCall(`${NS_SYSTEM_SCHEMA_REFLECT_TYPE}.isassignableto`, NODE_SELF, true, `@${ARRAY_ELEMENT}.type`) : undefined, node.parent);
+
+    for (let i = 0; i < this._args.length; i++)
+    {
+      const node = this._args[i];
+      node.getAccessValue('source')?.setPropertyValue(
+        AccessEntryConsumer,
+        !enableCollectionSelect || selectable && i == 0
+          ? buildFuncCall(`${NS_SYSTEM_SCHEMA_REFLECT_TYPE}.isassignableto`, NODE_SELF, true, `@${ARRAY_ELEMENT}.type`)
+          : undefined,
+        node.parent);
+    }
   }
 
   // #endregion
@@ -155,7 +165,7 @@ export class FuncCallVarNode extends DataNode implements Iterable<StructNode> {
     node.applyPropertyEffects();
     node.recordSubscription(node.subscribe(this.refreshArgTypes));
     if (this._args.length == 1 && this._colSelectable)
-      this.setCollectionSelectable(true);
+      this.setCollectionSelectable(this._enableCollection, this._colSelectable);
     return node;
   }
 
