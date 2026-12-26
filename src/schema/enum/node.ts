@@ -4,7 +4,8 @@
 // =============================================================================
 
 import { EnumValueType } from "../../enum/enumValueType/type";
-import { joinProperties, type IProperty, type IPropertyProvider, type IValueAccess, type PropertyCtor } from "../../interface";
+import { joinProperties, type IProperty, type IPropertyProvider, type IRelationInfo, type IValueAccess, type PropertyCtor } from "../../interface";
+import { ARRAY_ELEMENT } from "../../utility";
 import { isEmpty, isNull, trimValue } from "../../utility/toolset";
 import type { ArrayType } from "../array/runtime";
 import { ScalarNode } from "../object/node";
@@ -38,6 +39,17 @@ export class EnumArrayNode extends ScalarNode {
 
   get length() {
     return (this.rawValue as unknown[]).length;
+  }
+  
+  /** Attach the relations */
+  attachRelations(relationInfos: IRelationInfo[]): void {
+    relationInfos.forEach(info => {
+      info.relations.forEach(r => {
+        if (r.target.endsWith(`.${ARRAY_ELEMENT}`) &&
+          info.owner.getAccessValue(r.target.substring(0, r.target.length - ARRAY_ELEMENT.length - 1), this) === this)
+          r.attach(info.owner, this);
+      });
+    });
   }
 }
 
