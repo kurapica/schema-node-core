@@ -133,7 +133,6 @@ export class EntryType<T> implements Entry<T> {
     children.forEach(c => c.children = undefined);
     const oldChildren = this._children;
     this._children = this.genChildren(this, children, true);
-    console.log(this._children)
     this._children?.forEach(c => {
       const old = oldChildren?.find(o => o.value == c.value);
       if (old) {
