@@ -82,10 +82,7 @@ export class DataNode implements IValueAccess, IPropertyProvider {
     this.parent = parent;
     this.propertyProviders = propProviders.filter(p => !isNull(p));
     if (!isEmpty(value))
-    {
-      this.setValue(value);
-      this.confirm();
-    }
+      this.setValue(value, true);
 
     // init properties effect
     if (!parent) // chilren node should be applied by its parent after confirmed
@@ -162,9 +159,10 @@ export class DataNode implements IValueAccess, IPropertyProvider {
   // #region ── Value Access ──────────────────────────────────────────────────
 
   /** Sets the value. */
-  setValue(value: unknown): void{
+  setValue(value: unknown, confirm?: boolean): void{
     if (this._value == value) return;
     this._value = value;
+    if (confirm) this.confirm();
 
     // notify changes
     this.onNext();
@@ -195,7 +193,7 @@ export class DataNode implements IValueAccess, IPropertyProvider {
   get submitValue(): unknown { return this.getValue() }
 
   /** Confirm the changes and save to original */
-  confirm(): void { this._original = this.value }
+  confirm(): void { this._original = this.value; }
 
   /** Reset the data node value */
   reset(): void { this.value = this.original }

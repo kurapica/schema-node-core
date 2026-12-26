@@ -95,7 +95,7 @@ export class ArrayNodeTemplate<T extends DataNode> extends DataNode implements I
 
   // #region ── Value Access ──────────────────────────────────────────────────
 
-  override setValue(value: unknown): void {
+  override setValue(value: unknown, confirm?: boolean): void {
     const data: unknown[] = Array.isArray(value) ? value : [];
     super.setValue(data);
 
@@ -106,7 +106,7 @@ export class ArrayNodeTemplate<T extends DataNode> extends DataNode implements I
     }
 
     for (let i = 0; i < Math.min(this._elements.length, data.length); i++)
-      this._elements[i].setValue(data[i]);
+      this._elements[i].setValue(data[i], confirm);
 
     for (let i = this._elements.length - 1; i >= data.length; i--)
       this._elements[i]?.dispose();
@@ -536,7 +536,7 @@ export class ArrayAccessNode extends DataNode implements IArrayAccessNode {
 
   override getValue(): unknown { return this.arrayNode.getValue(); }
 
-  override setValue(_value: unknown): void {}
+  override setValue(_value: unknown, confirm?: boolean): void {}
 
   override confirm(): void {}
 

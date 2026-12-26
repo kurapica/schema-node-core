@@ -74,7 +74,7 @@ export interface IValueAccess {
   get original(): unknown;
 
   /** Sets the value. */
-  setValue(value: unknown): void;
+  setValue(value: unknown, confirm?: boolean): void;
 
   /** Gets the vlue. */
   getValue(): unknown;

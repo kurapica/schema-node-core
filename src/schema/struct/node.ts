@@ -96,7 +96,7 @@ export class StructNode extends DataNode implements Iterable<IValueAccess> {
 
   // #region ── Value Access ──────────────────────────────────────────────────
 
-  override setValue(value: unknown): void {
+  override setValue(value: unknown, confirm?: boolean): void {
     const data: Record<string, unknown> = typeof(value) === 'object' && !isNull(value) && !Array.isArray(value) ? value as Record<string, unknown> : {};
     const consumed = new Set<string>();
     let packFields: DataNode[] = [];
@@ -117,7 +117,7 @@ export class StructNode extends DataNode implements Iterable<IValueAccess> {
         packFields.push(f);
         continue;
       }
-      f.setValue(d);
+      f.setValue(d, confirm);
     }
 
     packFields.sort((a, b) => (b instanceof StructNode ? 1 : 0) - (a instanceof StructNode ? 1 : 0));
